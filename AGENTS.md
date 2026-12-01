@@ -1,11 +1,8 @@
 # Working on ROOMBA
 
-Use the existing checkout. Build from the repository root with Rojo 7 and the checked-in default.project.json. Write validation builds outside the checkout.
+Use this checkout and the checked-in Rojo project. Build from the repository root. Keep arena geometry and vacuum models procedural.
 
-- Put authoritative spawning and arena generation in src/server.
-- Put local input, camera, and player-owned driving physics in src/client.
-- Keep shared movement tuning in src/shared/GameConfig.luau.
-- Generate placeholder geometry from Roblox primitives.
-- Keep the foundation focused on driving. Preserve keyboard, thumbstick, touch actions, and gamepad support when changing input.
-
-After movement edits, build the place and playtest acceleration, cornering, drifting, dash cooldown, camera tracking, and collisions in Studio. Use a two-client test to check spawning and replicated movement.
+- Server modules own physics, dash timing, balloon positions, hits, eligibility, rewards and purchases. Clients send stick direction and action intent.
+- Keep movement and round tuning in GameConfig and balance visual reach against WeaponConfig. Cosmetic choices must preserve gameplay stats.
+- Keep camera, input, menus and transient effects client-side. Support touch steering and dash without requiring another action.
+- After changes, build the place with Rojo, compile the Luau files, and run the reward checks. Movement and multiplayer changes also need the Studio checks in README.md.

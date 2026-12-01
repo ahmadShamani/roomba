@@ -1,0 +1,1709 @@
+<roblox version="4">
+  <Item class="Players" referent="0">
+    <Properties>
+      <string name="Name">Players</string>
+      <bool name="CharacterAutoLoads">false</bool>
+    </Properties>
+  </Item>
+  <Item class="ReplicatedStorage" referent="1">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="2">
+      <Properties>
+        <string name="Name">Shared</string>
+      </Properties>
+      <Item class="ModuleScript" referent="3">
+        <Properties>
+          <string name="Name">AudioConfig</string>
+          <string name="Source"><![CDATA[-- Insert licensed Roblox SoundId strings. Empty slots use silent visual feedback.
+return {
+	Drive = "",
+	Pop = "rbxasset://sounds/electronicpingshort.wav",
+	Bump = "rbxasset://sounds/electronicpingshort.wav",
+	Dash = "rbxasset://sounds/electronicpingshort.wav",
+	Count = "rbxasset://sounds/electronicpingshort.wav",
+	Click = "rbxasset://sounds/electronicpingshort.wav",
+	Win = "rbxasset://sounds/electronicpingshort.wav",
+	Out = "rbxasset://sounds/electronicpingshort.wav",
+}
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="4">
+        <Properties>
+          <string name="Name">CosmeticConfig</string>
+          <string name="Source"><![CDATA[return {
+	Skin = { Mint = { 0, 0x5EE3BA }, Berry = { 0, 0xFF81AC }, Custard = { 35, 0xFFD264 } },
+	Balloon = { Coral = { 0, 0xFF707C }, Sky = { 0, 0x72BDFF }, Grape = { 24, 0xAB88FF } },
+	Finish = { Cream = { 0, 0xFFF3C8 }, Chrome = { 28, 0x9FBCCD } },
+	Trail = { Aqua = { 0, 0x78FFEF }, Lemon = { 32, 0xFFE866 } },
+	Dance = { Hop = { 0 }, Twirl = { 40 } },
+}
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="5">
+        <Properties>
+          <string name="Name">GameConfig</string>
+          <string name="Source"><![CDATA[return table.freeze({
+	TopSpeed = 42,
+	Acceleration = 88,
+	Grip = 5.2,
+	DriftGrip = 1.35,
+	CoastDrag = 2.8,
+	TurnRate = 4.5,
+	DashSpeed = 78,
+	DashDuration = 0.18,
+	DashCooldown = 4,
+	CameraOffset = Vector3.new(0, 36, 25),
+	CameraFollow = 9,
+	MinPlayers = 2,
+	MaxPlayers = 12,
+	Intermission = 10,
+	RoundDuration = 90,
+	StartingBalloons = 3,
+	Immunity = 1,
+	Participation = 8,
+	PopReward = 3,
+	Victory = 20,
+})
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="6">
+        <Properties>
+          <string name="Name">Network</string>
+          <string name="Source"><![CDATA[-- Drive accepts a normalized stick and two booleans. Select accepts two catalog keys.
+-- Effect is a server-to-client presentation channel.
+return table.freeze({ Drive = "Drive", Select = "Select", Effect = "Effect" })
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="7">
+        <Properties>
+          <string name="Name">SharedTypes</string>
+          <string name="Source"><![CDATA[export type HUD = {
+	open: boolean,
+	reduced: boolean,
+	watch: Player?,
+	click: (() -> ())?,
+	count: (() -> ())?,
+	message: (string, number) -> (),
+}
+return {}
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="8">
+        <Properties>
+          <string name="Name">WeaponConfig</string>
+          <string name="Source"><![CDATA[return {
+	Needle = { reach = 3.3, width = 0.32, cooldown = 0.5, push = 12 },
+	Fork = { reach = 2.5, width = 1.45, cooldown = 0.65, push = 10 },
+	Glove = { reach = 2, width = 1, cooldown = 0.75, push = 38 },
+	Swordfish = { reach = 4.3, width = 0.28, cooldown = 1.1, push = 8 },
+}
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="9">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Folder" referent="10">
+      <Properties>
+        <string name="Name">RoomServer</string>
+      </Properties>
+      <Item class="ModuleScript" referent="11">
+        <Properties>
+          <string name="Name">ArenaService</string>
+          <string name="Source"><![CDATA[local Arena = {}
+function Arena.part(parent, name, size, cf, color)
+	local p = Instance.new("Part")
+	p.Name, p.Size, p.CFrame, p.Color = name, size, cf, color
+	p.Material = Enum.Material.SmoothPlastic
+	p.Anchored = true
+	p.Parent = parent
+	return p
+end
+local function block(model, name, x, y, z, w, h, d, color)
+	return Arena.part(model, name, Vector3.new(w, h, d), CFrame.new(x, y, z), Color3.fromHex(color))
+end
+local function sign(p, text)
+	p.CanCollide, p.CanTouch, p.CanQuery = false, false, false
+	local gui = Instance.new("SurfaceGui", p)
+	gui.Face = Enum.NormalId.Top
+	local label = Instance.new("TextLabel", gui)
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextColor3 = Color3.fromHex("3A385D")
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.Text = text
+end
+function Arena.build()
+	local light = game:GetService("Lighting")
+	light.ClockTime, light.Brightness, light.Ambient = 14, 2, Color3.fromHex("BDBBD1")
+	for _, center in { 0, 200 } do
+		local lobby = center == 200
+		local map = Instance.new("Model", workspace)
+		map.Name = if lobby then "Clubhouse" else "The Playroom"
+		local r = if lobby then 42 else 66
+		block(map, "Play mat", center, 9, 0, r * 2, 2, r * 2, if lobby then "B3E3D4" else "FFE5BE")
+		for _, s in { -1, 1 } do
+			block(map, "Foam rail", center + s * r, 12, 0, 2, 4, r * 2, "A9A1E2")
+			block(map, "Foam rail", center, 12, s * r, r * 2, 4, 2, "FFA5A6")
+			for _, z in { -1, 1 } do
+				local peg = block(map, "Stacking peg", center + s * r * 0.45, 11.5, z * r * 0.36, 3, 8, 8, "80CBC3")
+				local cap = block(map, "Peg cap", peg.Position.X, 13.15, peg.Position.Z, 0.3, 6.8, 6.8, "FFE499")
+				cap.Shape, cap.Orientation = Enum.PartType.Cylinder, Vector3.new(0, 0, 90)
+				peg.Shape = Enum.PartType.Cylinder
+				peg.Orientation = Vector3.new(0, 0, 90)
+			end
+		end
+		for i = 0, 11 do
+			local angle = i * math.pi / 6
+			local pad = block(
+				map,
+				"Mat stitch",
+				center + math.sin(angle) * r * 0.77,
+				10.025,
+				math.cos(angle) * r * 0.77,
+				0.05,
+				4,
+				4,
+				if i % 2 == 0 then "FFF1DA" else "F0BCBA"
+			)
+			pad.Shape, pad.Orientation = Enum.PartType.Cylinder, Vector3.new(0, 0, 90)
+			pad.CanCollide, pad.CanQuery, pad.CanTouch = false, false, false
+		end
+		sign(block(map, "Mat label", center, 10.015, 0, 34, 0.025, 8, "FFF0D6"), map.Name:upper())
+	end
+	for i, page in { "Weapon", "Skin", "Leaderboard" } do
+		local x = 200 + (i - 2) * 18
+		local tile = block(workspace, page .. " station", x, 10.06, 27, 15, 0.12, 8, "FFF0D6")
+		sign(tile, if page == "Skin" then "PAINT" else page:upper())
+		local prompt = Instance.new("ProximityPrompt", tile)
+		prompt.Name = "ClubhouseStation"
+		prompt.ActionText = "Browse"
+		prompt.ObjectText = page
+		prompt.RequiresLineOfSight = false
+		prompt.MaxActivationDistance = 10
+	end
+	Arena.targets = {}
+	for i = -1, 1 do
+		local p = block(workspace, "Practice balloon", 200 + i * 9, 12, -27, 2, 2, 2, "FF819A")
+		p.Shape, p.CanCollide = Enum.PartType.Ball, false
+		table.insert(Arena.targets, p)
+	end
+end
+function Arena.spawn(lobby, index, count)
+	local angle = index / count * math.pi * 2
+	local center = Vector3.new(if lobby then 200 else 0, 12.4, 0)
+	local pos = center + Vector3.new(math.sin(angle), 0, math.cos(angle)) * (if lobby then 18 else 50)
+	return CFrame.lookAt(pos, center)
+end
+return Arena
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="12">
+        <Properties>
+          <string name="Name">BalloonService</string>
+          <string name="Source"><![CDATA[local part = require(script.Parent.ArenaService).part
+local C = require(game.ReplicatedStorage.Shared.GameConfig)
+local B = {}
+function B.add(bot, index, color)
+	local root = bot.PrimaryPart
+	local x = (index - 2) * 1.6
+	local offset = CFrame.new(x, 1.65, 3.7 - math.abs(x) * 0.35)
+	local ball = part(bot, "Ball" .. index, Vector3.one * 1.65, root.CFrame * offset, color)
+	ball.Shape, ball.CanCollide, ball.Massless = Enum.PartType.Ball, false, true
+	local joint = Instance.new("Weld", ball)
+	joint.Part0, joint.Part1, joint.C0 = root, ball, offset
+	ball.Anchored = false
+	local knot = Instance.new("Attachment", root)
+	knot.Position = Vector3.new(x * 0.5, 0.4, 1.6)
+	local beam = Instance.new("Beam", ball)
+	beam.Attachment0, beam.Attachment1 = knot, Instance.new("Attachment", ball)
+	beam.Width0, beam.Width1, beam.FaceCamera = 0.055, 0.055, true
+	ball.Destroying:Once(function()
+		knot:Destroy()
+	end)
+end
+function B.animate(bot, t)
+	local velocity = bot.PrimaryPart.CFrame:VectorToObjectSpace(bot.PrimaryPart.AssemblyLinearVelocity)
+	for i = 1, C.StartingBalloons do
+		local ball = bot:FindFirstChild("Ball" .. i)
+		if ball then
+			local x = (i - 2) * 1.6
+			ball.Weld.C0 = CFrame.new(
+				x + math.sin(t * 3 + i) * 0.12 - math.clamp(velocity.X * 0.012, -0.45, 0.45),
+				1.65 + math.sin(t * 4 + i) * 0.12,
+				3.7 - math.abs(x) * 0.35 - math.clamp(velocity.Z * 0.008, -0.3, 0.45)
+			)
+		end
+	end
+end
+return B
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="13">
+        <Properties>
+          <string name="Name">CharacterService</string>
+          <string name="Source"><![CDATA[local part = require(script.Parent.ArenaService).part
+local floor, rail = Color3.fromHex("373950"), Color3.fromHex("70DFBA")
+return function(player, origin)
+	if player.Character then
+		player.Character:Destroy()
+	end
+	local bot = Instance.new("Model")
+	bot.Name = player.Name
+	local root = part(bot, "HumanoidRootPart", Vector3.new(4, 1, 4), origin, floor)
+	root.Shape = Enum.PartType.Ball
+	root.Transparency = 1
+	root.RootPriority = 127
+	root.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0, 100, 100)
+	bot.PrimaryPart = root
+	local function shell(name, size, offset, color, cylinder)
+		local p = part(bot, name, size, origin * offset, color)
+		if cylinder then
+			p.Shape = Enum.PartType.Cylinder
+		end
+		p.CanCollide = false
+		p.Massless = true
+		local weld = Instance.new("Motor6D")
+		weld.Part0, weld.Part1 = root, p
+		weld.C0 = offset
+		weld.Parent = p
+		p.Anchored = false
+	end
+	local disc = CFrame.Angles(0, 0, math.pi / 2)
+	shell("Bumper", Vector3.new(1, 4.8, 4.8), disc, floor, true)
+	shell("Lid", Vector3.new(0.3, 4.5, 4.5), CFrame.new(0, 0.6, 0) * disc, rail, true)
+	shell("Scanner", Vector3.new(0.4, 1.4, 1.4), CFrame.new(0, 0.9, 0.5) * disc, floor, true)
+	shell("Headlight", Vector3.new(1.6, 0.25, 0.4), CFrame.new(0, 0.62, -1.95), Color3.fromRGB(99, 255, 210))
+	local motor = Instance.new("AlignOrientation")
+	motor.Name = "Steering"
+	motor.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	motor.Attachment0 = Instance.new("Attachment", root)
+	motor.MaxTorque = 1000000
+	motor.Responsiveness = 35
+	motor.Parent = root
+	local human = Instance.new("Humanoid")
+	human.RequiresNeck = false
+	human.EvaluateStateMachine = false
+	human.AutoRotate = false
+	human.WalkSpeed = 0
+	human.JumpPower, human.JumpHeight = 0, 0
+	human.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	human.Parent = bot
+	for _, side in { -1, 1 } do
+		shell("Eye", Vector3.new(0.42, 0.55, 0.28), CFrame.new(side * 0.62, 0.85, -1.68), floor)
+	end
+	local a = Instance.new("Attachment", root)
+	local b = Instance.new("Attachment", root)
+	a.Position, b.Position = Vector3.new(-1.3, 0.1, 1.8), Vector3.new(1.3, 0.1, 1.8)
+	local trail = Instance.new("Trail", root)
+	trail.Attachment0, trail.Attachment1, trail.Lifetime, trail.Enabled = a, b, 0.28, false
+	bot.Parent = workspace
+	root.Anchored = false
+	player.Character = bot
+	root:SetNetworkOwner(nil)
+	return bot
+end
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="14">
+        <Properties>
+          <string name="Name">CombatService</string>
+          <string name="Source"><![CDATA[local defs = require(game.ReplicatedStorage.Shared.WeaponConfig)
+local config = require(game.ReplicatedStorage.Shared.GameConfig)
+local arena = require(script.Parent.ArenaService)
+local Combat = {}
+local function contact(root, pos, d)
+	local v = root.CFrame:PointToObjectSpace(pos)
+	local closest = Vector3.new(math.clamp(v.X, -d.width, d.width), 0.95, math.clamp(v.Z, -2 - d.reach, -2))
+	return (v - closest).Magnitude <= 0.88
+end
+function Combat.step(states, t, fx, out)
+	for p, s in states do
+		if not s.bot.Parent or s.frozen or t < s.nextHit then
+			continue
+		end
+		local r = s.bot.PrimaryPart
+		local d = defs[s.weapon]
+		if not s.active then
+			for _, target in arena.targets do
+				if target.Transparency == 0 and contact(r, target.Position, d) then
+					target.Transparency = 1
+					fx:FireAllClients("Pop", target.Position, target.Color, p.UserId)
+					task.delay(2, function()
+						target.Transparency = 0
+					end)
+					s.nextHit = t + d.cooldown
+					break
+				end
+			end
+			continue
+		end
+		for enemy, v in states do
+			if
+				enemy == p
+				or not v.active
+				or t < v.immune
+				or (v.bot.PrimaryPart.Position - r.Position).Magnitude > 13
+			then
+				continue
+			end
+			for i = 1, config.StartingBalloons do
+				local ball = v.bot:FindFirstChild("Ball" .. i)
+				if not ball or not contact(r, ball.Position, d) then
+					continue
+				end
+				local params = RaycastParams.new()
+				params.FilterType = Enum.RaycastFilterType.Include
+				params.FilterDescendantsInstances = { workspace["The Playroom"] }
+				if workspace:Raycast(r.Position, ball.Position - r.Position, params) then
+					continue
+				end
+				fx:FireAllClients("Pop", ball.Position, ball.Color, p.UserId, enemy.UserId)
+				ball:Destroy()
+				v.immune, s.nextHit = t + config.Immunity, t + d.cooldown
+				v.count -= 1
+				s.pops += 1
+				enemy:SetAttribute("Balloons", v.count)
+				local target = v.bot.PrimaryPart
+				target:ApplyImpulse(r.CFrame.LookVector * d.push * target.AssemblyMass)
+				if v.count == 0 then
+					out(enemy, v)
+				end
+				break
+			end
+			if t < s.nextHit then
+				break
+			end
+		end
+	end
+end
+return Combat
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="15">
+        <Properties>
+          <string name="Name">DataService</string>
+          <string name="Source"><![CDATA[local DSS = game:GetService("DataStoreService")
+local catalog = require(game.ReplicatedStorage.Shared.CosmeticConfig)
+local weapons = require(game.ReplicatedStorage.Shared.WeaponConfig)
+local D = { sessions = {} }
+local Http = game:GetService("HttpService")
+local ok, store = pcall(function()
+	return DSS:GetDataStore("RoomBaProfiles_v1")
+end)
+local defaults = { Skin = "Mint", Balloon = "Coral", Finish = "Cream", Trail = "Aqua", Dance = "Hop" }
+local function normalize(raw)
+	raw = if type(raw) == "table" then raw else {}
+	local d = { version = 1, owned = {}, equipped = {}, weapon = if weapons[raw.weapon] then raw.weapon else "Needle" }
+	for _, key in { "Coins", "Wins", "Pops" } do
+		d[key] = if type(raw[key]) == "number" then math.max(0, math.floor(raw[key])) else 0
+	end
+	for group, items in catalog do
+		for name, item in items do
+			d.owned[name] = item[1] == 0 or (type(raw.owned) == "table" and raw.owned[name] == true)
+		end
+		local saved = type(raw.equipped) == "table" and raw.equipped[group]
+		d.equipped[group] = if items[saved] and d.owned[saved] then saved else defaults[group]
+	end
+	return d
+end
+local function retry(fn)
+	for i = 1, 3 do
+		local success, value = pcall(fn)
+		if success then
+			return true, value
+		end
+		if i < 3 then
+			task.wait(i)
+		end
+	end
+	return false, nil
+end
+function D.sync(p)
+	local d = D.sessions[p].data
+	for _, key in { "Coins", "Wins", "Pops" } do
+		p:SetAttribute(key, d[key])
+		local stat = p.leaderstats:FindFirstChild(key)
+		if stat then
+			stat.Value = d[key]
+		end
+	end
+	for group, name in d.equipped do
+		p:SetAttribute(group, name)
+	end
+	for name, owned in d.owned do
+		p:SetAttribute("Own" .. name, owned)
+	end
+	p:SetAttribute("Weapon", d.weapon)
+end
+function D.prepare(p)
+	D.sessions[p] = { data = normalize(nil), writable = false }
+	local board = Instance.new("Folder", p)
+	board.Name = "leaderstats"
+	for _, key in { "Wins", "Pops" } do
+		Instance.new("IntValue", board).Name = key
+	end
+	D.sync(p)
+end
+function D.load(p)
+	local pending = D.sessions[p]
+	local token = Http:GenerateGUID(false)
+	local saved, raw = false, nil
+	if ok then
+		saved, raw = retry(function()
+			return store:UpdateAsync(tostring(p.UserId), function(old)
+				if
+					old
+					and (
+						(old.version or 1) > 1 or (old.lock and old.lock ~= token and (old.untilTime or 0) > os.time())
+					)
+				then
+					return nil
+				end
+				local d = normalize(old)
+				d.lock, d.untilTime = token, os.time() + 180
+				return d
+			end)
+		end)
+	end
+	local session = { token = token, data = normalize(raw), writable = saved and raw ~= nil }
+	local departed = D.sessions[p] ~= pending or p.Parent ~= game.Players
+	D.sessions[p] = session
+	if departed then
+		D.close(p)
+		return false
+	end
+	p:SetAttribute("SessionOnly", not session.writable)
+
+	D.sync(p)
+	return true
+end
+function D.save(p, closing)
+	local s = D.sessions[p]
+	if not s or not s.writable then
+		return
+	end
+	while s.busy do
+		task.wait()
+	end
+	if D.sessions[p] ~= s then
+		return
+	end
+	s.busy = true
+	local copy = normalize(s.data)
+	if not closing then
+		copy.lock, copy.untilTime = s.token, os.time() + 180
+	end
+	local success, result = retry(function()
+		return store:UpdateAsync(tostring(p.UserId), function(old)
+			if old and old.lock == s.token then
+				return copy
+			end
+			return nil
+		end)
+	end)
+	if success and not result then
+		s.writable = false
+	end
+	if p.Parent then
+		p:SetAttribute("SessionOnly", not success or not s.writable)
+	end
+	s.busy = false
+end
+function D.close(p)
+	D.save(p, true)
+	D.sessions[p] = nil
+end
+function D.select(p, group, name)
+	local s = D.sessions[p]
+	if not s then
+		return false
+	end
+	local d = s.data
+	if group == "Weapon" and weapons[name] then
+		d.weapon = name
+	elseif catalog[group] and catalog[group][name] then
+		local cost = catalog[group][name][1]
+		if not d.owned[name] then
+			if d.Coins < cost then
+				return false
+			end
+			d.Coins -= cost
+			d.owned[name] = true
+		end
+		d.equipped[group] = name
+	else
+		return false
+	end
+	D.sync(p)
+	return true
+end
+return D
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="Script" referent="16">
+        <Properties>
+          <string name="Name">Foundation</string>
+          <token name="RunContext">0</token>
+          <string name="Source"><![CDATA[local Players = game:GetService("Players")
+Players.CharacterAutoLoads = false
+local Run = game:GetService("RunService")
+local Shared = game.ReplicatedStorage.Shared
+local C = require(Shared.GameConfig)
+local colors = require(Shared.CosmeticConfig)
+local A = require(script.Parent.ArenaService)
+local character = require(script.Parent.CharacterService)
+local B = require(script.Parent.BalloonService)
+local W = require(script.Parent.WeaponService)
+local D = require(script.Parent.DataService)
+local M = require(script.Parent.MovementController)
+local combat = require(script.Parent.CombatService)
+local rounds = require(script.Parent.RoundService)
+local states = {}
+local Network = require(Shared.Network)
+local function channel(name)
+	local r = Instance.new("RemoteEvent")
+	r.Name, r.Parent = name, Shared
+	return r
+end
+local input, menu, fx = channel(Network.Drive), channel(Network.Select), channel(Network.Effect)
+A.build()
+local function color(p, group)
+	return Color3.fromHex(string.format("%06x", colors[group][p:GetAttribute(group)][2]))
+end
+local function dress(p, s)
+	s.weapon = p:GetAttribute("Weapon")
+	s.bot.Lid.Color = color(p, "Skin")
+	s.bot.PrimaryPart.Trail.Color = ColorSequence.new(color(p, "Trail"))
+	W.mount(s.bot, s.weapon, color(p, "Finish"))
+	s.bot.PrimaryPart:SetNetworkOwner(nil)
+end
+local function place(p, active, i, n)
+	local s = states[p]
+	s.epoch += 1
+	local epoch = s.epoch
+	s.zone = if active then 0 else 200
+	local frame = A.spawn(not active, i or p.UserId % 16, n or 16)
+	s.bot = character(p, frame)
+	s.yaw = math.atan2(-frame.LookVector.X, -frame.LookVector.Z)
+	s.stick, s.active, s.frozen = Vector2.zero, active, true
+	s.dashEnd, s.nextHit = 0, 0
+	s.count = if active then C.StartingBalloons else 0
+	if active then
+		s.pops = 0
+	end
+	s.immune = 0
+	p:SetAttribute("Active", active)
+	p:SetAttribute("Balloons", s.count)
+	p:SetAttribute("DashReady", 0)
+	dress(p, s)
+	local root = s.bot.PrimaryPart
+	local lastBump = 0
+	root.Touched:Connect(function(other)
+		if
+			other.CanCollide
+			and other.Name ~= "Play mat"
+			and (other.Size.Y > 1 or other.Name == "HumanoidRootPart")
+			and time() - lastBump > 0.55
+			and root.AssemblyLinearVelocity.Magnitude > 17
+			and math.abs(other.Position.Y - root.Position.Y) < 3
+		then
+			lastBump = time()
+			fx:FireAllClients("Bump", root.Position, s.bot.Lid.Color)
+		end
+	end)
+	for index = 1, s.count do
+		B.add(s.bot, index, color(p, "Balloon"))
+	end
+	root:SetNetworkOwner(nil)
+	s.bot.Humanoid.Died:Once(function()
+		if states[p] == s and s.epoch == epoch then
+			place(p, false)
+		end
+	end)
+	if not active then
+		task.delay(0.35, function()
+			if s.epoch == epoch then
+				s.frozen = false
+			end
+		end)
+	end
+end
+local function join(p)
+	if p.Parent ~= Players or states[p] then
+		return
+	end
+	D.prepare(p)
+	states[p] = { epoch = 0, lastGame = 0, inputAt = 0, lastPacket = -1, lastMenu = -1, drift = false, pops = 0 }
+	place(p, false)
+	if D.load(p) and states[p] then
+		dress(p, states[p])
+		states[p].ready = true
+	end
+end
+local function out(p, s)
+	s.active, s.frozen = false, true
+	p:SetAttribute("Active", false)
+	fx:FireAllClients("Out", s.bot.PrimaryPart.Position, s.bot.Lid.Color, p.UserId)
+	local epoch = s.epoch
+	task.delay(1, function()
+		if states[p] == s and s.epoch == epoch then
+			place(p, false)
+		end
+	end)
+end
+Players.PlayerAdded:Connect(join)
+for _, p in Players:GetPlayers() do
+	task.spawn(join, p)
+end
+Players.PlayerRemoving:Connect(function(p)
+	states[p] = nil
+	D.close(p)
+end)
+input.OnServerEvent:Connect(function(p, stick, drift, dash)
+	local s = states[p]
+	local t = time()
+	if not s or s.frozen or t - s.lastPacket < 0.025 then
+		return
+	end
+	s.lastPacket = t
+	if
+		typeof(stick) ~= "Vector2"
+		or not (stick.Magnitude <= 1.01)
+		or type(drift) ~= "boolean"
+		or type(dash) ~= "boolean"
+	then
+		return
+	end
+	s.stick, s.inputAt, s.drift = stick, t, drift
+	local clock = workspace:GetServerTimeNow()
+	if dash and clock >= p:GetAttribute("DashReady") then
+		s.dashEnd = t + C.DashDuration
+		p:SetAttribute("DashReady", clock + C.DashCooldown)
+		fx:FireAllClients("Dash", s.bot.PrimaryPart.Position, s.bot.Lid.Color, p.UserId)
+	end
+end)
+menu.OnServerEvent:Connect(function(p, group, name)
+	local s = states[p]
+	if not s or not s.ready or s.active or s.frozen or time() - s.lastMenu < 0.2 then
+		return
+	end
+	s.lastMenu = time()
+	if
+		type(group) == "string"
+		and type(name) == "string"
+		and #group <= 16
+		and #name <= 24
+		and D.select(p, group, name)
+	then
+		dress(p, s)
+	end
+end)
+Run.PreSimulation:Connect(function(dt)
+	for p, s in states do
+		local pos = s.bot.PrimaryPart.Position
+		local center = s.zone
+		if
+			pos.Y < 5
+			or pos.Y > 28
+			or math.abs(pos.X - center) > (if center == 200 then 42 else 66)
+			or math.abs(pos.Z) > (if center == 200 then 42 else 66)
+		then
+			local frame = A.spawn(center == 200, p.UserId % 12, 12)
+			s.bot:PivotTo(frame)
+			s.bot.PrimaryPart.AssemblyLinearVelocity = Vector3.zero
+		end
+		M.step(s, math.min(dt, 0.08), time())
+	end
+end)
+local elapsed = 0
+Run.Heartbeat:Connect(function(dt)
+	elapsed += dt
+	if elapsed < 1 / 30 then
+		return
+	end
+	elapsed = 0
+	for _, s in states do
+		if s.active then
+			B.animate(s.bot, time())
+		end
+	end
+	combat.step(states, time(), fx, out)
+end)
+task.spawn(function()
+	while task.wait(55) do
+		for p in states do
+			task.spawn(D.save, p, false)
+		end
+	end
+end)
+game:BindToClose(function()
+	for p in D.sessions do
+		task.spawn(D.close, p)
+	end
+	local untilTime = time() + 25
+	while next(D.sessions) and time() < untilTime do
+		task.wait(0.1)
+	end
+end)
+rounds(states, place, fx)
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="17">
+        <Properties>
+          <string name="Name">MovementController</string>
+          <string name="Source"><![CDATA[local C = require(game.ReplicatedStorage.Shared.GameConfig)
+local M = {}
+function M.step(s, dt, t)
+	local root = s.bot.PrimaryPart
+	local stick = if t - s.inputAt < 0.6 and not s.frozen then s.stick else Vector2.zero
+	local throttle = math.min(stick.Magnitude, 1)
+	local turn = 0
+	if throttle > 0.08 then
+		local desired = math.atan2(-stick.X, -stick.Y)
+		local delta = math.atan2(math.sin(desired - s.yaw), math.cos(desired - s.yaw))
+		turn = math.clamp(delta, -C.TurnRate * dt, C.TurnRate * dt)
+		s.yaw += turn
+	else
+		throttle = 0
+	end
+	local heading = CFrame.Angles(0, s.yaw, 0)
+	root.Steering.CFrame = heading
+	local observed = root.AssemblyLinearVelocity
+	local flat = Vector3.new(observed.X, 0, observed.Z)
+	local forward = heading.LookVector
+	if s.frozen then
+		flat = Vector3.zero
+	elseif t < s.dashEnd then
+		flat = forward * C.DashSpeed
+	elseif throttle > 0 then
+		local along = flat:Dot(forward)
+		local lateral = flat - forward * along
+		local change = math.clamp(C.TopSpeed * throttle - along, -C.Acceleration * dt, C.Acceleration * dt)
+		local grip = if s.drift then C.DriftGrip else C.Grip
+		flat = forward * (along + change) + lateral * math.exp(-grip * dt)
+	else
+		flat *= math.exp(-(if s.drift then C.DriftGrip else C.CoastDrag) * dt)
+	end
+	root.AssemblyLinearVelocity = flat + Vector3.yAxis * math.clamp(observed.Y, -65, 12)
+	root.Trail.Enabled = t < s.dashEnd
+end
+return M
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="18">
+        <Properties>
+          <string name="Name">RewardService</string>
+          <string name="Source"><![CDATA[local Reward = {}
+function Reward.winners(survivors, states)
+	local winners = {}
+	local balloons, pops = -1, -1
+	for _, player in survivors do
+		local s = states[player]
+		if s.count > balloons or (s.count == balloons and s.pops > pops) then
+			table.clear(winners)
+			balloons, pops = s.count, s.pops
+		end
+		if s.count == balloons and s.pops == pops then
+			winners[player] = true
+		end
+	end
+	return winners
+end
+function Reward.coins(config, pops, won)
+	return config.Participation + pops * config.PopReward + (if won then config.Victory else 0)
+end
+return Reward
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="19">
+        <Properties>
+          <string name="Name">RoundService</string>
+          <string name="Source"><![CDATA[local C = require(game.ReplicatedStorage.Shared.GameConfig)
+local D = require(script.Parent.DataService)
+local Rewards = require(script.Parent.RewardService)
+return function(states, place, fx)
+	local serial = 0
+	local function phase(name, seconds)
+		workspace:SetAttribute("Phase", name)
+		workspace:SetAttribute("Ends", workspace:GetServerTimeNow() + seconds)
+	end
+	local function ready()
+		local list = {}
+		for p, s in states do
+			if p.Parent == game.Players and s.ready and not s.frozen then
+				table.insert(list, p)
+			end
+		end
+		table.sort(list, function(a, b)
+			local x, y = states[a].lastGame, states[b].lastGame
+			return if x == y then a.UserId < b.UserId else x < y
+		end)
+		return list
+	end
+	while true do
+		phase("Waiting", 0)
+		for p in states do
+			p:SetAttribute("Reward", nil)
+		end
+		repeat
+			task.wait(0.3)
+		until #ready() >= C.MinPlayers
+		phase("Intermission", C.Intermission)
+		local interrupted = false
+		for _ = 1, C.Intermission do
+			task.wait(1)
+			if #ready() < C.MinPlayers then
+				interrupted = true
+				break
+			end
+		end
+		if interrupted then
+			continue
+		end
+		serial += 1
+		local list = ready()
+		while #list > C.MaxPlayers do
+			table.remove(list)
+		end
+		for i, p in list do
+			states[p].lastGame = serial
+			place(p, true, i, #list)
+		end
+		phase("Countdown", 3.5)
+		task.wait(3.5)
+		local function survivors()
+			local live = {}
+			for _, p in list do
+				if states[p] and states[p].active then
+					table.insert(live, p)
+				end
+			end
+			workspace:SetAttribute("Remaining", #live)
+			return live
+		end
+		local live = survivors()
+		if #live < C.MinPlayers then
+			for _, p in live do
+				place(p, false)
+			end
+			continue
+		end
+		for _, p in live do
+			states[p].frozen = false
+		end
+		phase("POP!", C.RoundDuration)
+		local deadline = time() + C.RoundDuration
+		repeat
+			task.wait(0.1)
+			live = survivors()
+		until #live <= 1 or time() >= deadline
+		local winners = Rewards.winners(live, states)
+		local names = {}
+		local first = 0
+		for _, p in list do
+			local s = states[p]
+			if not s then
+				continue
+			end
+			local won = winners[p] == true
+			local d = D.sessions[p].data
+			local coins = Rewards.coins(C, s.pops, won)
+			d.Coins += coins
+			d.Pops += s.pops
+			if won then
+				d.Wins += 1
+				table.insert(names, p.DisplayName)
+				if first == 0 then
+					first = p.UserId
+				end
+				fx:FireAllClients("Win", s.bot.PrimaryPart.Position, s.bot.Lid.Color, p.UserId)
+			end
+			D.sync(p)
+			p:SetAttribute("Reward", coins)
+			if s.active then
+				s.frozen = true
+			end
+		end
+		workspace:SetAttribute("Winner", first)
+		workspace:SetAttribute("Result", if #names == 0 then "Draw!" else table.concat(names, " & ") .. " win!")
+		phase("Results", 4)
+		task.wait(4)
+		for _, p in list do
+			if states[p] then
+				place(p, false)
+			end
+		end
+		workspace:SetAttribute("Winner", 0)
+		workspace:SetAttribute("Remaining", 0)
+	end
+end
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="20">
+        <Properties>
+          <string name="Name">WeaponService</string>
+          <string name="Source"><![CDATA[local defs = require(game.ReplicatedStorage.Shared.WeaponConfig)
+local part = require(script.Parent.ArenaService).part
+local W = {}
+function W.mount(bot, name, color)
+	local old = bot:FindFirstChild("Toolhead")
+	if old then
+		old:Destroy()
+	end
+	local group = Instance.new("Model", bot)
+	group.Name = "Toolhead"
+	local root = bot.PrimaryPart
+	local def = defs[name]
+	local function piece(label, x, z, w, h, d, tint, ball)
+		local p = part(group, label, Vector3.new(w, h, d), root.CFrame * CFrame.new(x, 0.95, -z), tint)
+		p.CanCollide, p.Massless = false, true
+		if ball then
+			p.Shape = Enum.PartType.Ball
+		end
+		local joint = Instance.new("Motor6D", p)
+		joint.C0 = root.CFrame:ToObjectSpace(p.CFrame)
+		joint.Part0, joint.Part1 = root, p
+		p.Anchored = false
+		return p
+	end
+	piece("Stem", 0, 2 + def.reach / 2, 0.42, 0.45, def.reach, color)
+	if name == "Fork" then
+		piece("Bridge", 0, 3, 2.8, 0.42, 0.38, color)
+		for _, x in { -1.3, 1.3 } do
+			piece("Tine", x, 3.75, 0.32, 0.38, 1.5, color)
+		end
+	elseif name == "Glove" then
+		piece("Mittens", 0, 3.2, 2.1, 1.65, 1.8, Color3.fromHex("FF697C"), true)
+	elseif name == "Swordfish" then
+		piece("Fish", 0, 3, 1.15, 0.95, 2, Color3.fromHex("78CEE6"), true)
+		for _, side in { -1, 1 } do
+			piece("Fin", side * 0.62, 2.9, 0.58, 0.17, 0.68, Color3.fromHex("5295AC"), true)
+			piece("Fish eye", side * 0.42, 3.42, 0.25, 0.32, 0.3, Color3.fromHex("333950"), true)
+		end
+	else
+		piece("Tip", 0, 2 + def.reach - 0.14, 0.26, 0.29, 0.52, color, true)
+		piece("Collar", 0, 2.5, 0.9, 0.7, 0.7, color, true)
+	end
+end
+return W
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="StarterPlayer" referent="21">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+      <bool name="AutoJumpEnabled">false</bool>
+      <token name="DevComputerMovementMode">1</token>
+      <token name="DevTouchMovementMode">6</token>
+      <bool name="EnableMouseLockOption">false</bool>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="22">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="Folder" referent="23">
+        <Properties>
+          <string name="Name">RoomClient</string>
+        </Properties>
+        <Item class="ModuleScript" referent="24">
+          <Properties>
+            <string name="Name">CameraController</string>
+            <string name="Source"><![CDATA[local Players = game:GetService("Players")
+local Run = game:GetService("RunService")
+local C = require(game.ReplicatedStorage.Shared.GameConfig)
+return function(p, ui, effects)
+	local focus
+	Run:BindToRenderStep("VacuumCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
+		local subject = ui.watch or p
+		if ui.watch and (not ui.watch.Parent or not ui.watch:GetAttribute("Active") or p:GetAttribute("Active")) then
+			ui.watch = nil
+			subject = p
+		end
+		local winner = workspace:GetAttribute("Winner")
+		if workspace:GetAttribute("Phase") == "Results" and winner and winner ~= 0 then
+			subject = Players:GetPlayerByUserId(winner) or p
+		end
+		local root = subject.Character and subject.Character.PrimaryPart
+		local camera = workspace.CurrentCamera
+		if not root or not camera then
+			return
+		end
+		camera.CameraType = Enum.CameraType.Scriptable
+		local target = root.Position
+		local nearest, dist = nil, 22
+		if subject:GetAttribute("Active") then
+			for _, other in Players:GetPlayers() do
+				local r = other.Character and other.Character.PrimaryPart
+				if other ~= subject and other:GetAttribute("Active") and r then
+					local d = (r.Position - target).Magnitude
+					if d < dist then
+						nearest, dist = r, d
+					end
+				end
+			end
+		end
+		if nearest then
+			target = target:Lerp(nearest.Position, 0.16)
+		end
+		local alpha = 1 - math.exp(-C.CameraFollow * dt)
+		focus = if focus and (focus - target).Magnitude < 90 then focus:Lerp(target, alpha) else target
+		camera.CFrame = CFrame.lookAt(focus + C.CameraOffset, focus)
+		camera.Focus = CFrame.new(focus)
+		local zoom = if not ui.reduced and effects.zoom > time() then 75 else 69
+		camera.FieldOfView += (zoom - camera.FieldOfView) * alpha
+	end)
+end
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="LocalScript" referent="25">
+          <Properties>
+            <string name="Name">Driver</string>
+            <string name="Source"><![CDATA[local p = game:GetService("Players").LocalPlayer
+game.ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Effect")
+local ui = require(script.Parent.UIController)(p)
+local effects = require(script.Parent.EffectsController)(p, ui)
+require(script.Parent.InputController)(p, ui)
+require(script.Parent.CameraController)(p, ui, effects)
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="26">
+          <Properties>
+            <string name="Name">EffectsController</string>
+            <string name="Source"><![CDATA[local Players = game:GetService("Players")
+local Run = game:GetService("RunService")
+local Debris = game:GetService("Debris")
+local shared = game.ReplicatedStorage.Shared
+local audio = require(shared.AudioConfig)
+local pitches = { Out = 0.55, Pop = 1.45, Bump = 0.72, Dash = 1.8, Click = 1.25, Win = 1.6 }
+local function sound(key, parent)
+	if audio[key] == "" or not audio[key] then
+		return
+	end
+	local s = Instance.new("Sound", parent)
+	s.SoundId, s.Volume = audio[key], if key == "Click" or key == "Bump" then 0.18 else 0.4
+	s.PlaybackSpeed = pitches[key] or 1
+	s:Play()
+	Debris:AddItem(s, if key == "Win" then 4 else 3)
+end
+local function burst(pos, color, count)
+	local a = Instance.new("Attachment", workspace.Terrain)
+	a.WorldPosition = pos
+	local e = Instance.new("ParticleEmitter", a)
+	e.Enabled = false
+	e.Color = ColorSequence.new(color, Color3.fromHex("FFE598"))
+	e.Rate, e.SpreadAngle, e.Speed = 0, Vector2.new(180, 180), NumberRange.new(5, 14)
+	e.Lifetime, e.Acceleration = NumberRange.new(0.25, 0.65), Vector3.new(0, -20, 0)
+	e.Size = NumberSequence.new(0.36, 0)
+	e.RotSpeed = NumberRange.new(-180, 180)
+	e:Emit(count)
+	if count >= 19 then
+		local random = Random.new()
+		for i = 1, (if count > 30 then 18 else 7) do
+			local chip = Instance.new("Part")
+			chip.Anchored, chip.CanCollide, chip.CanTouch, chip.CanQuery = true, false, false, false
+			chip.Size = Vector3.new(0.18, 0.06, 0.42)
+			chip.Color = if i % 2 == 0 then color else Color3.fromHSV(random:NextNumber(), 0.48, 1)
+			chip.CFrame = CFrame.new(pos)
+			chip.Parent = workspace
+			local offset = Vector3.new(random:NextNumber(-3, 3), random:NextNumber(1.5, 4), random:NextNumber(-3, 3))
+			game:GetService("TweenService")
+				:Create(
+					chip,
+					TweenInfo.new(0.48, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+					{ CFrame = CFrame.new(pos + offset) * CFrame.Angles(i * 2, i, 0), Transparency = 1 }
+				)
+				:Play()
+			Debris:AddItem(chip, 0.5)
+		end
+	end
+	Debris:AddItem(a, 1)
+end
+return function(player, ui)
+	local state = { zoom = 0 }
+	local rigs = {}
+	local function track(p, bot)
+		local rig = { bot = bot, start = time(), pose = "", poseAt = 0, parts = {}, tools = {}, balls = {} }
+		rigs[p] = rig
+		local function add(v)
+			if v:IsA("Motor6D") then
+				local group = v.Parent.Parent
+				if group and group.Name == "Toolhead" then
+					rig.tools[v] = true
+				else
+					rig.parts[v] = true
+				end
+			elseif v:IsA("BasePart") and v.Name:match("^Ball%d+$") then
+				rig.balls[v] = time()
+			end
+		end
+		for _, v in bot:GetDescendants() do
+			add(v)
+		end
+		bot.DescendantAdded:Connect(add)
+		bot.DescendantRemoving:Connect(function(v)
+			rig.parts[v], rig.tools[v], rig.balls[v] = nil, nil, nil
+		end)
+		local root = bot:WaitForChild("HumanoidRootPart", 4)
+		if not root or rigs[p] ~= rig then
+			return
+		end
+		if p == player and audio.Drive ~= "" then
+			local hum = Instance.new("Sound", root)
+			hum.SoundId, hum.Looped, hum.Volume = audio.Drive, true, 0.12
+			hum:Play()
+			rig.hum = hum
+		end
+		if p == player then
+			local fade = Instance.new("Frame", player.PlayerGui.PlayroomHUD)
+			fade.Size, fade.BackgroundColor3, fade.BorderSizePixel = UDim2.fromScale(1, 1), Color3.fromHex("EEE2F4"), 0
+			fade.BackgroundTransparency = if ui.reduced then 0.9 else 0.3
+			game:GetService("TweenService"):Create(fade, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
+			Debris:AddItem(fade, 0.35)
+		end
+	end
+	local function register(p)
+		p.CharacterAdded:Connect(function(bot)
+			track(p, bot)
+		end)
+		if p.Character then
+			task.spawn(track, p, p.Character)
+		end
+	end
+	Players.PlayerAdded:Connect(register)
+	for _, p in Players:GetPlayers() do
+		register(p)
+	end
+	Players.PlayerRemoving:Connect(function(p)
+		rigs[p] = nil
+	end)
+	ui.click = function()
+		sound("Click", game.SoundService)
+	end
+	ui.count = function()
+		sound("Count", game.SoundService)
+	end
+	shared:WaitForChild(require(shared.Network).Effect).OnClientEvent:Connect(function(key, pos, color, id, victimId)
+		local p = id and Players:GetPlayerByUserId(id)
+		if victimId then
+			local victim = Players:GetPlayerByUserId(victimId)
+			if victim and victim.Character then
+				local flash = Instance.new("Highlight", victim.Character)
+				flash.Adornee = victim.Character
+				flash.DepthMode = Enum.HighlightDepthMode.Occluded
+				flash.FillColor, flash.OutlineColor = color, Color3.new(1, 1, 1)
+				flash.FillTransparency = 0.64
+				local duration = require(shared.GameConfig).Immunity
+				game:GetService("TweenService")
+					:Create(flash, TweenInfo.new(duration), { FillTransparency = 1, OutlineTransparency = 1 })
+					:Play()
+				Debris:AddItem(flash, duration)
+			end
+		end
+		local rig = p and rigs[p]
+		if rig then
+			rig.pose, rig.poseAt = key, time()
+		end
+		local camera = workspace.CurrentCamera
+		if not camera or (camera.Focus.Position - pos).Magnitude < 105 then
+			burst(pos, color, if ui.reduced then 4 elseif key == "Win" then 65 else 19)
+			sound(key, game.SoundService)
+		end
+		if p == player and key == "Dash" then
+			state.zoom = time() + 0.32
+		end
+		if p == player and key == "Out" then
+			ui.message("Popped!\nBack to the clubhouse", 1.8)
+		end
+	end)
+	Run.PreSimulation:Connect(function()
+		local now = time()
+		for p, r in rigs do
+			local root = r.bot.PrimaryPart
+			if not root or not root.Parent then
+				continue
+			end
+			local age = now - r.start
+			local elapsed = now - r.poseAt
+			local speed = root.AssemblyLinearVelocity.Magnitude
+			if r.hum then
+				r.hum.PlaybackSpeed = 0.8 + math.min(speed / 55, 1)
+			end
+			local hop, spin, lean = 0, 0, 0
+			if not ui.reduced then
+				hop = 0.045 * math.sin(now * (if speed > 3 then 9 else 3))
+				lean = math.clamp(root.AssemblyAngularVelocity.Y * 0.028, -0.12, 0.12)
+				if r.pose == "Out" then
+					spin = math.min(elapsed, 1) * math.pi * 4
+				elseif r.pose == "Win" then
+					hop = math.abs(math.sin(elapsed * 7)) * 0.9
+					if p:GetAttribute("Dance") == "Twirl" then
+						spin = elapsed * 5
+					end
+				end
+			end
+			local body = CFrame.new(0, hop, 0) * CFrame.Angles(0, spin, lean)
+			for motor in r.parts do
+				motor.Transform = motor.C0:Inverse() * body * motor.C0
+				if motor.Parent.Name == "Lid" and not ui.reduced then
+					local squash = if age < 0.48
+						then math.sin(math.clamp((age - 0.22) / 0.26, 0, 1) * math.pi) * 0.12
+						else 0
+					motor.Parent.Size = Vector3.new(0.3 - squash, 4.5 + squash, 4.5 + squash)
+				end
+				if motor.Parent.Name == "Eye" then
+					local blink = now % 3.7 < 0.1 or r.pose == "Out"
+					motor.Parent.Size = Vector3.new(0.42, if blink then 0.16 else 0.55, 0.28)
+				end
+			end
+			local retract = if ui.reduced then 0 else math.max(0, 1 - age * 2) * 1.6
+			if r.pose == "Pop" and elapsed < 0.22 then
+				retract -= math.sin(elapsed / 0.22 * math.pi) * 0.32
+			end
+			for motor in r.tools do
+				motor.Transform = CFrame.new(0, hop, retract)
+			end
+			for ball, born in r.balls do
+				local t = math.clamp((now - born) * 2, 0.1, 1)
+				if t < 1 or ball.Size.X < 1.64 then
+					ball.Size = Vector3.one * (1.65 * t)
+				end
+			end
+		end
+	end)
+	return state
+end
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="27">
+          <Properties>
+            <string name="Name">InputController</string>
+            <string name="Source"><![CDATA[local Run = game:GetService("RunService")
+local Actions = game:GetService("ContextActionService")
+local shared = game.ReplicatedStorage.Shared
+return function(p, ui)
+	local input = shared:WaitForChild(require(shared.Network).Drive)
+	-- Roblox inserts PlayerModule into PlayerScripts at runtime.
+	local function getControls(module: ModuleScript)
+		return require(module):GetControls()
+	end
+	local controls = getControls(p.PlayerScripts:WaitForChild("PlayerModule"))
+	local drifting, dash = false, false
+	Actions:BindAction("VacuumDrift", function(_, state)
+		drifting = state == Enum.UserInputState.Begin or state == Enum.UserInputState.Change
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL2)
+	Actions:BindAction("VacuumDash", function(_, state)
+		if state == Enum.UserInputState.Begin then
+			dash = true
+		end
+		return Enum.ContextActionResult.Sink
+	end, true, Enum.KeyCode.E, Enum.KeyCode.ButtonR1)
+	Actions:SetTitle("VacuumDash", "Dash")
+	Actions:SetPosition("VacuumDash", UDim2.new(1, -95, 1, -160))
+	local elapsed = 0
+	Run.Heartbeat:Connect(function(dt)
+		elapsed += dt
+		if elapsed < 0.05 then
+			return
+		end
+		elapsed = 0
+		local stick = controls:GetMoveVector()
+		local xy = Vector2.new(stick.X, stick.Z)
+		if xy.Magnitude > 1 then
+			xy = xy.Unit
+		end
+		input:FireServer(
+			if ui.open or ui.watch then Vector2.zero else xy,
+			drifting,
+			dash and not ui.open and not ui.watch
+		)
+		dash = false
+	end)
+end
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="28">
+          <Properties>
+            <string name="Name">UIController</string>
+            <string name="Source"><![CDATA[local Players = game:GetService("Players")
+local Tween = game:GetService("TweenService")
+local Gui = game:GetService("GuiService")
+local shared = game.ReplicatedStorage.Shared
+local Types = require(shared.SharedTypes)
+local Network = require(shared.Network)
+local config = require(shared.GameConfig)
+local catalog = require(shared.CosmeticConfig)
+local weapons = require(shared.WeaponConfig)
+local selectItem = shared:WaitForChild(Network.Select)
+local function color(s)
+	return Color3.fromHex(s)
+end
+local function box(class, parent, name, w, h)
+	local v = Instance.new(class)
+	v.Name, v.Size, v.BorderSizePixel = name, UDim2.fromOffset(w, h), 0
+	v.BackgroundColor3 = color("353453")
+	v.Parent = parent
+	if class == "Frame" or class == "TextButton" then
+		local outline = Instance.new("UIStroke", v)
+		outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		outline.Color = color("292842")
+		outline.Transparency = 0.48
+		outline.Thickness = 2
+	end
+	Instance.new("UICorner", v).CornerRadius = UDim.new(0, 12)
+	if v:IsA("TextLabel") or v:IsA("TextButton") then
+		v.Font, v.TextSize, v.TextColor3 = Enum.Font.FredokaOne, 17, color("FFF7EE")
+		v.TextWrapped = true
+	end
+	return v
+end
+return function(p)
+	local ui: Types.HUD = { open = false, reduced = false, watch = nil, message = function() end }
+	local gui = Instance.new("ScreenGui", p:WaitForChild("PlayerGui"))
+	gui.Name, gui.ResetOnSpawn, gui.DisplayOrder = "PlayroomHUD", false, 4
+	local hud = box("Frame", gui, "RaceHUD", 540, 46)
+	hud.AnchorPoint, hud.Position = Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.015)
+	hud.Size = UDim2.new(0.96, 0, 0, 44)
+	Instance.new("UISizeConstraint", hud).MaxSize = Vector2.new(580, 44)
+	local function meter(name, x, width, tint)
+		local label = box("TextLabel", hud, name, 0, 44)
+		label.Position, label.Size = UDim2.fromScale(x, 0), UDim2.fromScale(width, 1)
+		label.BackgroundTransparency = 1
+		label.TextScaled = true
+		label.TextColor3 = color(tint)
+		local constraint = Instance.new("UITextSizeConstraint", label)
+		constraint.MinTextSize, constraint.MaxTextSize = 10, 19
+		return label
+	end
+	local timer = meter("Round", 0, 0.39, "FFF7EE")
+	local coins = meter("Coins", 0.39, 0.21, "FFDB84")
+	local balloons = meter("Balloons", 0.60, 0.20, "FFA3BF")
+	local dashMeter = meter("Dash", 0.80, 0.20, "85EBD7")
+	local charge = box("Frame", dashMeter, "Charge", 0, 3)
+	charge.AnchorPoint, charge.Position = Vector2.new(0.5, 1), UDim2.fromScale(0.5, 0.94)
+	charge.BackgroundColor3 = color("85EBD7")
+	local banner = box("TextLabel", gui, "Announcement", 290, 80)
+	banner.AnchorPoint, banner.Position, banner.Visible = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.31), false
+	banner.TextSize, banner.ZIndex = 27, 5
+	local function button(parent, title, w, h, action)
+		local b = box("TextButton", parent, title, w, h)
+		b.Text, b.BackgroundColor3 = title, color("514B7D")
+		b.MouseEnter:Connect(function()
+			Tween:Create(b, TweenInfo.new(0.12), { BackgroundColor3 = color("666094") }):Play()
+		end)
+		b.MouseLeave:Connect(function()
+			Tween:Create(b, TweenInfo.new(0.12), { BackgroundColor3 = color("514B7D") }):Play()
+		end)
+		b.Activated:Connect(function()
+			if ui.click then
+				ui.click()
+			end
+			action()
+		end)
+		return b
+	end
+	local spectator = box("Frame", gui, "Spectator", 272, 42)
+	spectator.AnchorPoint, spectator.Position, spectator.Visible =
+		Vector2.new(0.5, 1), UDim2.fromScale(0.5, 0.95), false
+	local nameplate = box("TextLabel", spectator, "Watching", 170, 40)
+	nameplate.Position, nameplate.BackgroundTransparency = UDim2.fromOffset(50, 0), 1
+	local function cycle(direction)
+		if not ui.watch then
+			return
+		end
+		local live = {}
+		for _, other in Players:GetPlayers() do
+			if other:GetAttribute("Active") then
+				table.insert(live, other)
+			end
+		end
+		table.sort(live, function(a, b)
+			return a.UserId < b.UserId
+		end)
+		if #live > 0 then
+			ui.watch = live[((table.find(live, ui.watch) or 1) - 1 + direction) % #live + 1]
+		else
+			ui.watch = nil
+		end
+	end
+	button(spectator, "‹", 44, 42, function()
+		cycle(-1)
+	end)
+	local nextButton = button(spectator, "›", 44, 42, function()
+		cycle(1)
+	end)
+	nextButton.Position = UDim2.new(1, -44, 0, 0)
+	game:GetService("ContextActionService"):BindAction("CycleSpectator", function(_, state, key)
+		if not ui.watch or ui.open then
+			return Enum.ContextActionResult.Pass
+		end
+		if state == Enum.UserInputState.Begin then
+			cycle(if key.KeyCode == Enum.KeyCode.DPadLeft then -1 else 1)
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.KeyCode.DPadLeft, Enum.KeyCode.DPadRight)
+	local panel = box("Frame", gui, "Clubhouse", 310, 320)
+	panel.AnchorPoint, panel.Position, panel.Visible = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.54), false
+	panel.Size = UDim2.fromScale(0.87, 0.7)
+	Instance.new("UISizeConstraint", panel).MaxSize = Vector2.new(380, 400)
+	local list = Instance.new("ScrollingFrame", panel)
+	list.Position, list.Size = UDim2.fromOffset(12, 54), UDim2.new(1, -24, 1, -66)
+	list.BackgroundTransparency, list.BorderSizePixel, list.ScrollBarThickness = 1, 0, 4
+	list.AutomaticCanvasSize, list.CanvasSize = Enum.AutomaticSize.Y, UDim2.new()
+	local layout = Instance.new("UIListLayout", list)
+	layout.Padding, layout.SortOrder = UDim.new(0, 5), Enum.SortOrder.LayoutOrder
+	local page = "Clubhouse"
+	local render
+	local launch
+	local function toggle(open)
+		ui.open, panel.Visible = open, open
+		page = "Clubhouse"
+		if not open and game:GetService("UserInputService").GamepadEnabled then
+			Gui.SelectedObject = nil
+		end
+		if open then
+			render()
+		end
+	end
+	launch = button(gui, "Clubhouse", 108, 38, function()
+		toggle(not ui.open)
+	end)
+	launch.Position = UDim2.new(0.03, 0, 0.015, 52)
+	local close = button(panel, "Close", 80, 34, function()
+		toggle(false)
+	end)
+	close.Position = UDim2.new(1, -90, 0, 10)
+	local title = box("TextLabel", panel, "Title", 148, 34)
+	title.Position, title.BackgroundTransparency = UDim2.fromOffset(12, 10), 1
+	render = function()
+		for _, v in list:GetChildren() do
+			if v:IsA("GuiObject") then
+				v:Destroy()
+			end
+		end
+		title.Text = page
+		list.CanvasPosition = Vector2.zero
+		local first
+		local function row(label, fn)
+			local b = button(list, label, 200, 38, fn)
+			b.Size = UDim2.new(1, -6, 0, 38)
+			first = first or b
+			return b
+		end
+		if page == "Clubhouse" then
+			if not p:GetAttribute("Active") then
+				for _, group in { "Weapon", "Skin", "Balloon", "Finish", "Trail", "Dance" } do
+					row(group, function()
+						page = group
+						render()
+					end)
+				end
+				row(if ui.watch then "Stop spectating" else "Spectate", function()
+					if ui.watch then
+						ui.watch = nil
+						toggle(false)
+					else
+						page = "Spectate"
+						render()
+					end
+				end)
+			end
+			if p:GetAttribute("SessionOnly") then
+				row("Session only · progress unsaved", function() end)
+			end
+			row("Leaderboard", function()
+				page = "Leaderboard"
+				render()
+			end)
+			row("Reduced motion · " .. (if ui.reduced then "On" else "Off"), function()
+				ui.reduced = not ui.reduced
+				render()
+			end)
+		else
+			row("‹ Back", function()
+				page = "Clubhouse"
+				render()
+			end)
+			if page == "Leaderboard" or page == "Spectate" then
+				local people = Players:GetPlayers()
+				table.sort(people, function(a, b)
+					return (a:GetAttribute("Wins") or 0) > (b:GetAttribute("Wins") or 0)
+				end)
+				for _, q in people do
+					if page == "Leaderboard" then
+						row(q.DisplayName .. " · " .. (q:GetAttribute("Wins") or 0) .. " wins", function() end)
+					elseif q:GetAttribute("Active") then
+						row(q.DisplayName, function()
+							ui.watch = q
+							toggle(false)
+						end)
+					end
+				end
+			else
+				local choices = if page == "Weapon" then weapons else catalog[page]
+				local keys = {}
+				for k in choices do
+					table.insert(keys, k)
+				end
+				table.sort(keys)
+				for _, name in keys do
+					local owned = page == "Weapon" or p:GetAttribute("Own" .. name)
+					local suffix = if p:GetAttribute(page) == name
+						then "Equipped"
+						elseif owned then "Equip"
+						else choices[name][1] .. " coins"
+					local itemButton = row(name .. "   ·   " .. suffix, function()
+						if owned or (p:GetAttribute("Coins") or 0) >= choices[name][1] then
+							selectItem:FireServer(page, name)
+						else
+							ui.message(
+								"Earn " .. (choices[name][1] - (p:GetAttribute("Coins") or 0)) .. " more coins",
+								1
+							)
+						end
+					end)
+					if catalog[page] and choices[name][2] then
+						local chip = box("Frame", itemButton, "Color", 19, 19)
+						chip.Position = UDim2.new(0, 10, 0.5, -9)
+						chip.BackgroundColor3 = Color3.fromHex(string.format("%06x", choices[name][2]))
+					end
+				end
+			end
+		end
+		if game:GetService("UserInputService").GamepadEnabled then
+			Gui.SelectedObject = first
+		end
+	end
+	game:GetService("ContextActionService"):BindAction("ClubhouseMenu", function(_, state)
+		if state == Enum.UserInputState.Begin then
+			toggle(not ui.open)
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.KeyCode.ButtonY, Enum.KeyCode.M)
+	game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)
+		if prompt.Name == "ClubhouseStation" and not p:GetAttribute("Active") then
+			toggle(true)
+			page = prompt.ObjectText
+			render()
+		end
+	end)
+	local token = 0
+	function ui.message(text, duration)
+		token += 1
+		local id = token
+		banner.Text, banner.Visible = text, true
+		banner.TextTransparency = if ui.reduced then 0 else 0.7
+		Tween:Create(banner, TweenInfo.new(0.12), { TextTransparency = 0 }):Play()
+		task.delay(duration, function()
+			if id == token then
+				banner.Visible = false
+			end
+		end)
+	end
+	p.AttributeChanged:Connect(function(key)
+		if key == "Active" and p:GetAttribute("Active") then
+			toggle(false)
+			ui.watch = nil
+		end
+		if ui.open and key ~= "DashReady" then
+			render()
+		end
+	end)
+	local previous = ""
+	task.spawn(function()
+		while gui.Parent do
+			local phase = workspace:GetAttribute("Phase") or "Waiting"
+			local now = workspace:GetServerTimeNow()
+			local secs = math.max(0, math.ceil((workspace:GetAttribute("Ends") or 0) - now))
+			local cd = math.max(0, math.ceil((p:GetAttribute("DashReady") or 0) - now))
+			local playing = phase == "POP!"
+			local status = if playing
+				then string.format(
+					"%d:%02d · %d left",
+					secs // 60,
+					secs % 60,
+					workspace:GetAttribute("Remaining") or 0
+				)
+				elseif phase == "Intermission" then "Start in " .. secs
+				elseif phase == "Waiting" then "Waiting for " .. config.MinPlayers
+				else phase
+			spectator.Visible = ui.watch ~= nil and not ui.open
+			if ui.watch then
+				nameplate.Text = ui.watch.DisplayName
+			end
+			timer.Text = status
+			coins.Text = (p:GetAttribute("Coins") or 0) .. " coins"
+			balloons.Text = if p:GetAttribute("Active")
+				then string.rep("●", p:GetAttribute("Balloons") or 0)
+				else "Lobby"
+			dashMeter.Text = if cd > 0 then "Dash " .. cd else "Dash ✓"
+			charge.Size = UDim2.new(
+				0.78 * math.clamp(1 - ((p:GetAttribute("DashReady") or 0) - now) / config.DashCooldown, 0, 1),
+				0,
+				0,
+				3
+			)
+			local key = if phase == "Countdown" then phase .. math.clamp(secs, 1, 3) else phase
+			if key ~= previous then
+				if phase == "Countdown" then
+					ui.message(tostring(math.clamp(secs, 1, 3)), 1)
+					if ui.count then
+						ui.count()
+					end
+				elseif playing then
+					ui.message("POP!", 0.75)
+				elseif phase == "Results" then
+					ui.message(
+						(workspace:GetAttribute("Result") or "Results")
+							.. (if p:GetAttribute("Reward") then "\n+" .. p:GetAttribute("Reward") .. " coins" else ""),
+						3.8
+					)
+				end
+				previous = key
+			end
+			task.wait(0.1)
+		end
+	end)
+	return ui
+end
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="Workspace" referent="29">
+    <Properties>
+      <string name="Name">Workspace</string>
+      <bool name="NeedsPivotMigration">false</bool>
+      <bool name="StreamingEnabled">false</bool>
+    </Properties>
+  </Item>
+</roblox>
