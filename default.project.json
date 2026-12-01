@@ -1,0 +1,9 @@
+{
+  "name": "ROOMBA",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {"Shared": {"$path": "src/shared"}},
+    "ServerScriptService": {"RoomServer": {"$path": "src/server"}},
+    "StarterPlayer": {"$properties": {"DevTouchMovementMode": "DynamicThumbstick", "DevComputerMovementMode": "KeyboardMouse", "EnableMouseLockOption": false}, "StarterPlayerScripts": {"RoomClient": {"$path": "src/client"}}}
+  }
+}
